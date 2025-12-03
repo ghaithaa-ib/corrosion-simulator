@@ -1,0 +1,450 @@
+let grid = [];
+let gridSize = 80;
+let cellSize;
+let isRunning = false;
+let pits = [];
+let hotSpots = [];
+let baseCorrosionRate = 0.02;
+let currentCorrosionRate = 0.02;
+let frames = 0;
+
+// Environmental factors
+let temperature = 25;
+let humidity = 50;
+let phLevel = 7;
+let metalType = 'steel';
+let coatingThickness = 0;
+
+// Metal resistance to corrosion
+const metalResistance = {
+  'steel': 1.0,
+  'aluminum': 1.5,
+  'copper': 2.0,
+  'stainless': 3.0
+};
+
+// Metal names
+const metalNames = {
+  'steel': 'Steel',
+  'aluminum': 'Aluminum',
+  'copper': 'Copper',
+  'stainless': 'Stainless Steel'
+};
+
+function setup() {
+  createCanvas(800, 700);
+  
+  cellSize = width / gridSize;
+  
+  // Initialize grid
+  for (let i = 0; i < gridSize; i++) {
+    grid[i] = [];
+    for (let j = 0; j < gridSize; j++) {
+      grid[i][j] = 0; // 0 = intact metal
+    }
+  }
+  
+  // Add initial pits
+  addRandomPits(5);
+  
+  // Create control buttons
+  createControls();
+}
+
+function draw() {
+  background(240);
+  
+  if (isRunning) {
+    updateCorrosion();
+    frames++;
+  }
+  
+  drawGrid();
+  drawPits();
+  drawHotSpots();
+  
+  // Display info panel
+  drawInfoPanel();
+  
+  // Draw control panel
+  drawControlPanel();
+}
+
+function drawGrid() {
+  for (let i = 0; i < gridSize; i++) {
+    for (let j = 0; j < gridSize; j++) {
+      // Check if this cell is in a hot spot
+      let isHotSpot = false;
+      for (let spot of hotSpots) {
+        let distance = dist(i, j, spot.x, spot.y);
+        if (distance < spot.radius) {
+          isHotSpot = true;
+          break;
+        }
+      }
+      
+      // Draw hot spots with orange tint
+      if (isHotSpot && grid[i][j] === 0) {
+        fill(255, 165, 0, 100);
+      } else if (grid[i][j] === 0) {
+        fill(30, 100, 200); // Intact metal - blue
+      } else if (grid[i][j] === 1) {
+        fill(200, 50, 50); // Active corrosion - red
+      } else {
+        fill(150); // Complete corrosion - gray
+      }
+      
+      noStroke();
+      rect(i * cellSize, j * cellSize, cellSize, cellSize);
+    }
+  }
+}
+
+function drawPits() {
+  for (let pit of pits) {
+    fill(255, 0, 0, 100);
+    noStroke();
+    ellipse(pit.x * cellSize, pit.y * cellSize, pit.radius * 2, pit.radius * 2);
+    
+    // Draw pit center
+    fill(255, 0, 0);
+    ellipse(pit.x * cellSize, pit.y * cellSize, 4, 4);
+  }
+}
+
+function drawHotSpots() {
+  for (let spot of hotSpots) {
+    noFill();
+    stroke(255, 165, 0, 150);
+    strokeWeight(2);
+    ellipse(spot.x * cellSize, spot.y * cellSize, spot.radius * 2, spot.radius * 2);
+    
+    // Draw temperature icon
+    fill(255, 165, 0);
+    noStroke();
+    textSize(12);
+    textAlign(CENTER, CENTER);
+    text("HOT", spot.x * cellSize, spot.y * cellSize);
+  }
+}
+
+function drawInfoPanel() {
+  fill(0);
+  textSize(14);
+  textAlign(LEFT);
+  
+  let infoY = height - 180;
+  text(`Status: ${isRunning ? 'RUNNING' : 'PAUSED'}`, 10, infoY);
+  text(`Frame: ${frames}`, 10, infoY + 20);
+  text(`Metal: ${metalNames[metalType]}`, 10, infoY + 40);
+  text(`Temperature: ${temperature}°C`, 10, infoY + 60);
+  text(`Humidity: ${humidity}%`, 10, infoY + 80);
+  text(`pH Level: ${phLevel}`, 10, infoY + 100);
+  text(`Coating: ${coatingThickness}%`, 10, infoY + 120);
+  
+  // Statistics
+  let stats = calculateStatistics();
+  text(`Intact Metal: ${stats.intactPercent}%`, 200, infoY);
+  text(`Active Corrosion: ${stats.activePercent}%`, 200, infoY + 20);
+  text(`Complete Corrosion: ${stats.corrodedPercent}%`, 200, infoY + 40);
+  text(`Pits: ${pits.length}`, 200, infoY + 60);
+  text(`Hot Spots: ${hotSpots.length}`, 200, infoY + 80);
+  text(`Corrosion Rate: ${currentCorrosionRate.toFixed(3)}`, 200, infoY + 100);
+  text(`Current Rate: ${currentCorrosionRate.toFixed(4)}`, 200, infoY + 120);
+}
+
+function drawControlPanel() {
+  // Draw control buttons background
+  fill(200, 200, 200, 200);
+  rect(10, 10, 200, 150);
+  
+  // Draw buttons
+  fill(100, 150, 255);
+  rect(20, 20, 80, 30); // Start button
+  rect(110, 20, 80, 30); // Pause button
+  
+  fill(255, 150, 100);
+  rect(20, 60, 80, 30); // Reset button
+  rect(110, 60, 80, 30); // Add Pits button
+  
+  fill(255, 200, 100);
+  rect(20, 100, 80, 30); // Add Hot Spot
+  rect(110, 100, 80, 30); // Clear All
+  
+  // Button labels
+  fill(0);
+  textSize(12);
+  textAlign(CENTER, CENTER);
+  text("START", 60, 35);
+  text("PAUSE", 150, 35);
+  text("RESET", 60, 75);
+  text("ADD PITS", 150, 75);
+  text("HOT SPOT", 60, 115);
+  text("CLEAR ALL", 150, 115);
+  
+  // Instructions
+  textAlign(LEFT);
+  textSize(10);
+  text("Left Click: Add Pit", 20, 140);
+  text("Right Click: Add Hot Spot", 20, 155);
+}
+
+function updateCorrosion() {
+  // Calculate corrosion rate based on environmental factors
+  calculateCorrosionRate();
+  
+  // Update corrosion for each pit
+  for (let pit of pits) {
+    // Calculate local corrosion rate (can be higher in hot spots)
+    let localCorrosionRate = currentCorrosionRate;
+    
+    // Check if pit is in a hot spot
+    for (let spot of hotSpots) {
+      let distance = dist(pit.x, pit.y, spot.x, spot.y);
+      if (distance < spot.radius) {
+        // Increase corrosion rate in hot spots
+        localCorrosionRate *= 2;
+        break;
+      }
+    }
+    
+    pit.radius += localCorrosionRate;
+    
+    // Update grid based on expanding pit
+    for (let i = 0; i < gridSize; i++) {
+      for (let j = 0; j < gridSize; j++) {
+        let distance = dist(i, j, pit.x, pit.y);
+        
+        if (distance < pit.radius - 1) {
+          // Apply coating protection
+          if (Math.random() > coatingThickness / 100) {
+            grid[i][j] = 2; // Complete corrosion
+          }
+        } else if (distance < pit.radius) {
+          // Apply coating protection
+          if (Math.random() > coatingThickness / 100) {
+            grid[i][j] = 1; // Active corrosion
+          }
+        }
+      }
+    }
+  }
+  
+  // Spread corrosion from active cells (affected by environment)
+  let newGrid = [];
+  for (let i = 0; i < gridSize; i++) {
+    newGrid[i] = [...grid[i]];
+  }
+  
+  for (let i = 1; i < gridSize - 1; i++) {
+    for (let j = 1; j < gridSize - 1; j++) {
+      if (grid[i][j] === 1) {
+        // Spread corrosion to neighboring cells
+        for (let di = -1; di <= 1; di++) {
+          for (let dj = -1; dj <= 1; dj++) {
+            if (grid[i + di][j + dj] === 0 && random() < currentCorrosionRate * 5) {
+              // Check if this cell is in a hot spot (faster spread)
+              let inHotSpot = false;
+              for (let spot of hotSpots) {
+                let distance = dist(i + di, j + dj, spot.x, spot.y);
+                if (distance < spot.radius) {
+                  inHotSpot = true;
+                  break;
+                }
+              }
+              
+              // Higher chance of spread in hot spots
+              if (inHotSpot || random() < currentCorrosionRate * 5) {
+                // Apply coating protection
+                if (Math.random() > coatingThickness / 100) {
+                  newGrid[i + di][j + dj] = 1;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  
+  grid = newGrid;
+}
+
+function calculateCorrosionRate() {
+  // Base corrosion rate
+  let rate = baseCorrosionRate;
+  
+  // Temperature effect (higher temperature increases corrosion)
+  rate *= (1 + (temperature - 25) / 50);
+  
+  // Humidity effect (higher humidity increases corrosion)
+  rate *= (1 + (humidity - 50) / 100);
+  
+  // pH effect (extremes in pH increase corrosion)
+  let phEffect = 1;
+  if (phLevel < 4 || phLevel > 10) {
+    phEffect = 2; // Highly acidic or basic environments double corrosion
+  } else if (phLevel < 6 || phLevel > 8) {
+    phEffect = 1.5; // Slightly acidic or basic environments increase corrosion
+  }
+  rate *= phEffect;
+  
+  // Metal resistance effect
+  rate /= metalResistance[metalType];
+  
+  // Coating protection effect
+  rate *= (1 - coatingThickness / 200);
+  
+  // Ensure rate is not negative
+  currentCorrosionRate = Math.max(rate, 0.001);
+}
+
+function calculateStatistics() {
+  let intactCount = 0;
+  let activeCount = 0;
+  let corrodedCount = 0;
+  
+  for (let i = 0; i < gridSize; i++) {
+    for (let j = 0; j < gridSize; j++) {
+      if (grid[i][j] === 0) intactCount++;
+      else if (grid[i][j] === 1) activeCount++;
+      else corrodedCount++;
+    }
+  }
+  
+  const totalCells = gridSize * gridSize;
+  
+  return {
+    intactPercent: ((intactCount / totalCells) * 100).toFixed(1),
+    activePercent: ((activeCount / totalCells) * 100).toFixed(1),
+    corrodedPercent: ((corrodedCount / totalCells) * 100).toFixed(1)
+  };
+}
+
+function addRandomPits(count) {
+  for (let i = 0; i < count; i++) {
+    let x = floor(random(10, gridSize - 10));
+    let y = floor(random(10, gridSize - 10));
+    
+    pits.push({
+      x: x,
+      y: y,
+      radius: 2
+    });
+  }
+}
+
+function addRandomHotSpot() {
+  let x = floor(random(10, gridSize - 10));
+  let y = floor(random(10, gridSize - 10));
+  
+  hotSpots.push({
+    x: x,
+    y: y,
+    radius: 8
+  });
+}
+
+function mousePressed() {
+  // Check if click is on control buttons
+  if (mouseX > 20 && mouseX < 100 && mouseY > 20 && mouseY < 50) {
+    startSimulation();
+  } else if (mouseX > 110 && mouseX < 190 && mouseY > 20 && mouseY < 50) {
+    pauseSimulation();
+  } else if (mouseX > 20 && mouseX < 100 && mouseY > 60 && mouseY < 90) {
+    resetSimulation();
+  } else if (mouseX > 110 && mouseX < 190 && mouseY > 60 && mouseY < 90) {
+    addRandomPits(3);
+  } else if (mouseX > 20 && mouseX < 100 && mouseY > 100 && mouseY < 130) {
+    addRandomHotSpot();
+  } else if (mouseX > 110 && mouseX < 190 && mouseY > 100 && mouseY < 130) {
+    pits = [];
+    hotSpots = [];
+  } else if (mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height - 200) {
+    // Click on grid area
+    let x = floor(mouseX / cellSize);
+    let y = floor(mouseY / cellSize);
+    
+    // Add pit on left click, hot spot on right click
+    if (mouseButton === LEFT) {
+      pits.push({
+        x: x,
+        y: y,
+        radius: 2
+      });
+    } else if (mouseButton === RIGHT) {
+      hotSpots.push({
+        x: x,
+        y: y,
+        radius: 8
+      });
+    }
+  }
+}
+
+function createControls() {
+  // Control buttons are drawn manually in drawControlPanel()
+}
+
+// Control functions
+function startSimulation() {
+  isRunning = true;
+}
+
+function pauseSimulation() {
+  isRunning = false;
+}
+
+function resetSimulation() {
+  isRunning = false;
+  pits = [];
+  hotSpots = [];
+  frames = 0;
+  
+  // Reset grid
+  for (let i = 0; i < gridSize; i++) {
+    for (let j = 0; j < gridSize; j++) {
+      grid[i][j] = 0;
+    }
+  }
+  
+  // Add new initial pits
+  addRandomPits(5);
+}
+
+// Keyboard control
+function keyPressed() {
+  if (key === ' ') {
+    isRunning = !isRunning;
+  } else if (key === 'r' || key === 'R') {
+    resetSimulation();
+  } else if (key === 'a' || key === 'A') {
+    addRandomPits(3);
+  } else if (key === 'h' || key === 'H') {
+    addRandomHotSpot();
+  } else if (key === '1') {
+    temperature = min(temperature + 5, 100);
+  } else if (key === '2') {
+    temperature = max(temperature - 5, 0);
+  } else if (key === '3') {
+    humidity = min(humidity + 10, 100);
+  } else if (key === '4') {
+    humidity = max(humidity - 10, 0);
+  } else if (key === '5') {
+    phLevel = min(phLevel + 1, 14);
+  } else if (key === '6') {
+    phLevel = max(phLevel - 1, 1);
+  } else if (key === '7') {
+    coatingThickness = min(coatingThickness + 10, 100);
+  } else if (key === '8') {
+    coatingThickness = max(coatingThickness - 10, 0);
+  } else if (key === 'q' || key === 'Q') {
+    metalType = 'steel';
+  } else if (key === 'w' || key === 'W') {
+    metalType = 'aluminum';
+  } else if (key === 'e' || key === 'E') {
+    metalType = 'copper';
+  } else if (key === 't' || key === 'T') {
+    metalType = 'stainless';
+  }
+}
