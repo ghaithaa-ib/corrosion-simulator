@@ -38,7 +38,7 @@ Copper - 100% higher resistance
 Stainless Steel - 200% higher resistance
 Advanced Controls
 Modifying Environmental Factors:
-text
+
 Temperature Control:
 - Key 1: Increase temperature (+5°C)
 - Key 2: Decrease temperature (-5°C)
@@ -54,20 +54,19 @@ pH Level Control:
 Coating Thickness Control:
 - Key 7: Increase coating thickness (+10%)
 - Key 8: Decrease coating thickness (-10%)
+
 Changing Metal Type:
-text
 - Key Q: Regular Steel
 - Key W: Aluminum
 - Key E: Copper
 - Key T: Stainless Steel
-Graphical Control Interface
-text
-┌─────────────────────────────────────┐
-│       Main Control Panel           │
-├─────────────────────────────────────┤
-│ [START]  [PAUSE]  [RESET]  [ADD PITS]│
-│ [HOT SPOT] [CLEAR ALL]              │
-└─────────────────────────────────────┘
+
+
+
+#  Main Control Panel          
+ [START]  [PAUSE]  [RESET]  [ADD PITS]
+ [HOT SPOT] [CLEAR ALL]              
+
 
 Available Buttons:
 1. START: Begin simulation
@@ -109,6 +108,10 @@ The following photos show the corrosion according to the different type of metal
 
 <img width="1006" height="648" alt="image" src="https://github.com/user-attachments/assets/173752f3-2abf-45eb-8bef-67ac97081970" />
 
+
+
+
+https://github.com/user-attachments/assets/7b626b70-90e7-42a8-9ef0-631b8c65460b
 
 
 
